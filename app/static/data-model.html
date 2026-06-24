@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>fshare — Data Model</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #f4f6f9;
+      --surface:  #ffffff;
+      --border:   #e2e8f0;
+      --blue:     #3b82f6;
+      --blue-dk:  #1d4ed8;
+      --green:    #10b981;
+      --amber:    #f59e0b;
+      --purple:   #7c3aed;
+      --purple-bg:#f5f3ff;
+      --text:     #1e293b;
+      --muted:    #64748b;
+      --radius:   10px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ---- Header ---- */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .logo { font-weight: 700; font-size: 1.1rem; letter-spacing: -0.5px; }
+    .logo span { color: var(--blue); }
+    nav { display: flex; align-items: center; gap: .25rem; }
+    .nav-link {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .35rem .75rem; border-radius: 6px; font-size: .875rem;
+      text-decoration: none; color: var(--muted);
+      transition: background .12s, color .12s;
+    }
+    .nav-link:hover { background: var(--bg); color: var(--text); }
+    .nav-link.active { background: #eff6ff; color: var(--blue-dk); font-weight: 600; }
+
+    /* ---- Layout ---- */
+    main {
+      max-width: 1040px;
+      margin: 2rem auto;
+      padding: 0 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 2rem;
+    }
+
+    /* ---- Intro banner ---- */
+    .intro-banner {
+      background: linear-gradient(135deg, #1e3a5f 0%, #1d4ed8 100%);
+      border-radius: var(--radius);
+      padding: 1.5rem 2rem;
+      color: #fff;
+      display: flex;
+      align-items: flex-start;
+      gap: 1rem;
+    }
+    .intro-banner .intro-icon { font-size: 2rem; flex-shrink: 0; }
+    .intro-banner h1 { font-size: 1.15rem; font-weight: 700; margin-bottom: .35rem; }
+    .intro-banner p { font-size: .875rem; opacity: .88; line-height: 1.55; }
+    .intro-banner p + p { margin-top: .4rem; }
+
+    /* ---- Section label ---- */
+    .section-label {
+      font-size: .78rem;
+      text-transform: uppercase;
+      letter-spacing: .09em;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* ---- Sections overview grid ---- */
+    .sections-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+    }
+    @media (max-width: 720px) { .sections-grid { grid-template-columns: 1fr; } }
+
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+    }
+    .section-card-header {
+      display: flex; align-items: center; gap: .5rem;
+      margin-bottom: .6rem;
+    }
+    .section-icon { font-size: 1.4rem; }
+    .section-name { font-weight: 700; font-size: 1rem; }
+    .section-desc { font-size: .82rem; color: var(--muted); line-height: 1.5; margin-bottom: .75rem; }
+    .doc-chips { display: flex; flex-wrap: wrap; gap: .35rem; }
+    .doc-chip {
+      display: inline-flex; align-items: center;
+      background: #eff6ff; color: var(--blue-dk);
+      border-radius: 20px; padding: .18rem .6rem;
+      font-size: .72rem; font-weight: 700;
+    }
+
+    /* ---- Document type cards ---- */
+    .doc-type-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    .doc-type-header {
+      padding: 1rem 1.25rem;
+      border-bottom: 1px solid var(--border);
+      display: flex; align-items: flex-start; gap: .75rem;
+    }
+    .doc-type-badge {
+      display: inline-flex; align-items: center;
+      background: #eff6ff; color: var(--blue-dk);
+      border-radius: 20px; padding: .3rem .9rem;
+      font-size: .82rem; font-weight: 700;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .doc-type-info { flex: 1; }
+    .doc-type-desc { font-size: .85rem; color: var(--muted); margin-top: .2rem; line-height: 1.45; }
+    .section-chips { display: flex; flex-wrap: wrap; gap: .3rem; margin-top: .4rem; }
+    .section-chip {
+      display: inline-flex; align-items: center; gap: .2rem;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 4px; padding: .1rem .4rem;
+      font-size: .7rem; color: var(--muted);
+    }
+
+    /* ---- Attribute table ---- */
+    .attr-table-wrap { padding: 0 1.25rem 1.25rem; }
+    .attr-table {
+      width: 100%; border-collapse: collapse;
+      font-size: .82rem; margin-top: .75rem;
+    }
+    .attr-table th {
+      text-align: left; font-size: .72rem; text-transform: uppercase;
+      letter-spacing: .06em; color: var(--muted);
+      border-bottom: 2px solid var(--border);
+      padding: .4rem .5rem;
+    }
+    .attr-table td {
+      padding: .45rem .5rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .attr-table tr:last-child td { border-bottom: none; }
+    .attr-table tr:hover td { background: #fafbfc; }
+
+    .field-name-cell {
+      font-family: monospace; font-size: .78rem;
+      color: var(--text); font-weight: 600;
+    }
+    .type-pill {
+      display: inline-flex; align-items: center;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 4px; padding: .1rem .45rem;
+      font-family: monospace; font-size: .72rem; color: var(--purple);
+      white-space: nowrap;
+    }
+    .field-desc { color: var(--muted); font-size: .8rem; line-height: 1.45; }
+    .required-badge {
+      display: inline-block;
+      background: #fef2f2; color: #b91c1c;
+      border-radius: 4px; padding: .05rem .35rem;
+      font-size: .65rem; font-weight: 700; margin-left: .3rem;
+      vertical-align: middle;
+    }
+
+    /* Sub-fields (Holding, LineItem inline) */
+    .sub-fields-wrap {
+      margin-top: .35rem;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      overflow: hidden;
+    }
+    .sub-fields-title {
+      font-size: .68rem; text-transform: uppercase; letter-spacing: .07em;
+      color: var(--muted); padding: .3rem .6rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .sub-field-row {
+      display: flex; gap: .5rem; align-items: baseline;
+      padding: .3rem .6rem;
+      border-bottom: 1px solid var(--border);
+      font-size: .78rem;
+    }
+    .sub-field-row:last-child { border-bottom: none; }
+    .sub-field-name { font-family: monospace; font-size: .75rem; font-weight: 600; min-width: 100px; }
+    .sub-field-type { color: var(--purple); font-family: monospace; font-size: .72rem; min-width: 70px; }
+    .sub-field-desc { color: var(--muted); font-size: .76rem; }
+
+    /* Meta fields section */
+    .meta-divider {
+      display: flex; align-items: center; gap: .5rem;
+      margin: .5rem 0 .25rem;
+      color: var(--muted); font-size: .72rem; text-transform: uppercase; letter-spacing: .06em;
+    }
+    .meta-divider::before, .meta-divider::after {
+      content: ''; flex: 1; height: 1px; background: var(--border);
+    }
+    .attr-table tr.meta-row td { background: #fafbfc; }
+    .attr-table tr.meta-row .field-name-cell { color: var(--muted); font-weight: 400; }
+    .attr-table tr.meta-row .type-pill { background: none; border-color: transparent; color: var(--muted); }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block; width: 20px; height: 20px;
+      border: 2px solid rgba(59,130,246,.2); border-top-color: var(--blue);
+      border-radius: 50%; animation: spin .7s linear infinite; vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-msg { text-align: center; padding: 3rem; color: var(--muted); font-size: .9rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">f<span>share</span> <span style="font-weight:400;color:var(--muted);font-size:.85rem;">AI Document Extraction POC</span></div>
+  <nav>
+    <a class="nav-link" href="/">🏠 Home</a>
+    <a class="nav-link" href="/upload">📤 Upload</a>
+    <a class="nav-link" href="/records">🗂 Records</a>
+    <a class="nav-link active" href="/data-model">📐 Data Model</a>
+    <a class="nav-link" href="/activity">🔍 LLM Activity</a>
+  </nav>
+</header>
+
+<main id="main">
+  <div class="loading-msg"><span class="spinner"></span>&nbsp; Loading schema…</div>
+</main>
+
+<script>
+  async function init() {
+    const res = await fetch('/schema');
+    const schema = await res.json();
+    render(schema);
+  }
+
+  function render({ sections, doc_types }) {
+    const main = document.getElementById('main');
+    main.innerHTML = '';
+
+    // ---- Intro banner ----
+    main.insertAdjacentHTML('beforeend', `
+      <div class="intro-banner">
+        <div class="intro-icon">📐</div>
+        <div>
+          <h1>Unified Client Record — Data Model Reference</h1>
+          <p>The advisor's unified client profile is built entirely from AI-extracted structured
+             fields. Every attribute below is populated by Claude reading the original document
+             and writing to an enforced schema — no manual data entry required.</p>
+          <p>This page is generated live from the running Pydantic models — it always reflects
+             the actual schema, with no separate documentation to maintain.</p>
+        </div>
+      </div>`);
+
+    // ---- Sections overview ----
+    main.insertAdjacentHTML('beforeend', `<div class="section-label">Unified Record Sections</div>`);
+    const sectionsGrid = document.createElement('div');
+    sectionsGrid.className = 'sections-grid';
+
+    for (const [key, info] of Object.entries(sections)) {
+      const chipHtml = info.doc_types.map(dt =>
+        `<span class="doc-chip">${docTypeLabel(dt)}</span>`
+      ).join('');
+      sectionsGrid.insertAdjacentHTML('beforeend', `
+        <div class="section-card">
+          <div class="section-card-header">
+            <span class="section-icon">${esc(info.icon)}</span>
+            <span class="section-name">${esc(info.label)}</span>
+          </div>
+          <p class="section-desc">${esc(info.description)}</p>
+          <div class="doc-chips">${chipHtml}</div>
+        </div>`);
+    }
+    main.appendChild(sectionsGrid);
+
+    // ---- Document types ----
+    main.insertAdjacentHTML('beforeend', `<div class="section-label">Document Type Schemas</div>`);
+
+    for (const [key, dt] of Object.entries(doc_types)) {
+      const sectionChips = dt.sections.map(s => {
+        const sInfo = sections[s] || {};
+        return `<span class="section-chip">${esc(sInfo.icon || '')} ${esc(sInfo.label || s)}</span>`;
+      }).join('');
+
+      const advisorFields = dt.fields.filter(f => !f.is_meta);
+      const metaFields    = dt.fields.filter(f => f.is_meta);
+
+      const card = document.createElement('div');
+      card.className = 'doc-type-card';
+      card.innerHTML = `
+        <div class="doc-type-header">
+          <span class="doc-type-badge">${esc(dt.label)}</span>
+          <div class="doc-type-info">
+            <div class="doc-type-desc">${esc(dt.description)}</div>
+            <div class="section-chips">${sectionChips}</div>
+          </div>
+        </div>
+        <div class="attr-table-wrap">
+          ${buildTable(advisorFields, metaFields)}
+        </div>`;
+      main.appendChild(card);
+    }
+  }
+
+  function buildTable(advisorFields, metaFields) {
+    const rows = advisorFields.map(f => fieldRow(f, false)).join('');
+    const metaRows = metaFields.map(f => fieldRow(f, true)).join('');
+    const metaDivider = metaFields.length
+      ? `<tr><td colspan="3" style="padding:0;border:none">
+           <div class="meta-divider">Review metadata</div>
+         </td></tr>${metaRows}`
+      : '';
+    return `
+      <table class="attr-table">
+        <thead><tr>
+          <th style="width:28%">Attribute</th>
+          <th style="width:22%">Type</th>
+          <th>Description</th>
+        </tr></thead>
+        <tbody>${rows}${metaDivider}</tbody>
+      </table>`;
+  }
+
+  function fieldRow(f, isMeta) {
+    const reqBadge = f.required ? '<span class="required-badge">required</span>' : '';
+    const subHtml  = f.sub_fields ? buildSubFields(f.sub_fields) : '';
+    return `<tr class="${isMeta ? 'meta-row' : ''}">
+      <td class="field-name-cell">${esc(f.name)}${reqBadge}</td>
+      <td><span class="type-pill">${esc(f.type)}</span></td>
+      <td class="field-desc">${esc(f.description)}${subHtml}</td>
+    </tr>`;
+  }
+
+  function buildSubFields(fields) {
+    const rows = fields.map(sf => `
+      <div class="sub-field-row">
+        <span class="sub-field-name">${esc(sf.name)}</span>
+        <span class="sub-field-type">${esc(sf.type)}</span>
+        <span class="sub-field-desc">${esc(sf.description)}</span>
+      </div>`).join('');
+    return `<div class="sub-fields-wrap">
+      <div class="sub-fields-title">Item fields</div>
+      ${rows}
+    </div>`;
+  }
+
+  function docTypeLabel(t) {
+    return { form_1040:'Form 1040', w2:'W-2', brokerage_statement:'Brokerage Stmt',
+             retirement_statement:'401k/IRA Stmt', pay_stub:'Pay Stub', form_1099:'Form 1099' }[t] || t;
+  }
+
+  function esc(s) {
+    return String(s || '')
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  init().catch(err => {
+    document.getElementById('main').innerHTML =
+      `<div style="padding:2rem;color:#ef4444">❌ Failed to load schema: ${esc(err.message)}</div>`;
+  });
+</script>
+</body>
+</html>

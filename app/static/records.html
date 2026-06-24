@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>fshare — Client Records</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #f4f6f9;
+      --surface:  #ffffff;
+      --border:   #e2e8f0;
+      --blue:     #3b82f6;
+      --blue-dk:  #1d4ed8;
+      --green:    #10b981;
+      --amber:    #f59e0b;
+      --amber-bg: #fffbeb;
+      --red:      #ef4444;
+      --text:     #1e293b;
+      --muted:    #64748b;
+      --radius:   10px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ---- Header ---- */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .logo { font-weight: 700; font-size: 1.1rem; letter-spacing: -0.5px; }
+    .logo span { color: var(--blue); }
+    nav { display: flex; align-items: center; gap: .25rem; }
+    .nav-link {
+      display: inline-flex;
+      align-items: center;
+      gap: .3rem;
+      padding: .35rem .75rem;
+      border-radius: 6px;
+      font-size: .875rem;
+      text-decoration: none;
+      color: var(--muted);
+      transition: background .12s, color .12s;
+    }
+    .nav-link:hover { background: var(--bg); color: var(--text); }
+    .nav-link.active { background: #eff6ff; color: var(--blue-dk); font-weight: 600; }
+
+    /* ---- Page layout ---- */
+    main {
+      max-width: 1040px;
+      margin: 2rem auto;
+      padding: 0 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* ---- Client lookup bar ---- */
+    .lookup-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.5rem;
+      display: flex;
+      align-items: center;
+      gap: .75rem;
+      flex-wrap: wrap;
+    }
+    .lookup-bar label { font-size: .875rem; color: var(--muted); white-space: nowrap; }
+    .lookup-bar input {
+      flex: 1;
+      min-width: 180px;
+      max-width: 280px;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: .4rem .7rem;
+      font-size: .9rem;
+      outline: none;
+    }
+    .lookup-bar input:focus { border-color: var(--blue); }
+    .load-btn {
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: .4rem 1.1rem;
+      font-size: .875rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .12s;
+    }
+    .load-btn:hover { background: var(--blue-dk); }
+    .updated-at { margin-left: auto; font-size: .78rem; color: var(--muted); }
+
+    /* ---- Card ---- */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+    }
+    .card-title {
+      font-size: .8rem;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      margin-bottom: 1.25rem;
+    }
+
+    /* ---- Empty / error states ---- */
+    .empty-state {
+      text-align: center;
+      padding: 3rem 1rem;
+      color: var(--muted);
+    }
+    .empty-state .empty-icon { font-size: 2.5rem; margin-bottom: .5rem; }
+    .empty-state p { font-size: .9rem; }
+    .error-msg {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      padding: .6rem .8rem;
+      color: var(--red);
+      font-size: .85rem;
+    }
+
+    /* ---- Unified profile: 3-column grid ---- */
+    .profile-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+    }
+    @media (max-width: 740px) { .profile-grid { grid-template-columns: 1fr; } }
+
+    .profile-section {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: .75rem;
+    }
+    .profile-section-title {
+      font-size: .75rem;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--muted);
+      padding-bottom: .5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    /* doc-type sub-group inside a profile section */
+    .doc-group { display: flex; flex-direction: column; gap: .15rem; }
+    .doc-group-label {
+      display: inline-flex;
+      align-items: center;
+      gap: .3rem;
+      font-size: .72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: .05em;
+      color: var(--blue-dk);
+      background: #eff6ff;
+      border-radius: 4px;
+      padding: .15rem .45rem;
+      margin-bottom: .2rem;
+      width: fit-content;
+    }
+    .profile-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      gap: .5rem;
+      font-size: .8rem;
+      padding: .18rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .profile-row:last-child { border-bottom: none; }
+    .profile-row .pkey { color: var(--muted); font-family: monospace; font-size: .75rem; flex-shrink: 0; }
+    .profile-row .pval { font-weight: 500; text-align: right; word-break: break-all; }
+    .profile-row .pval.currency { color: #166534; }
+    .profile-row .pval.null-val { color: var(--border); font-style: italic; }
+
+    .profile-section.empty p { font-size: .8rem; color: var(--muted); }
+
+    /* ---- Document history ---- */
+    .doc-history { display: flex; flex-direction: column; gap: .75rem; }
+
+    details.doc-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    details.doc-card[open] { border-color: #bfdbfe; }
+
+    summary.doc-card-header {
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+      padding: .75rem 1rem;
+      cursor: pointer;
+      list-style: none;
+      user-select: none;
+      transition: background .1s;
+    }
+    summary.doc-card-header:hover { background: var(--bg); }
+    summary.doc-card-header::-webkit-details-marker { display: none; }
+
+    .chevron {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: .75rem;
+      transition: transform .15s;
+    }
+    details[open] .chevron { transform: rotate(90deg); }
+
+    .doc-badge {
+      display: inline-flex;
+      align-items: center;
+      background: #eff6ff;
+      color: var(--blue-dk);
+      border-radius: 20px;
+      padding: .2rem .7rem;
+      font-size: .78rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .doc-timestamp { font-size: .78rem; color: var(--muted); }
+    .doc-filename  { font-size: .76rem; color: var(--muted); font-family: monospace; }
+    .conf-chip {
+      margin-left: .25rem;
+      display: inline-flex;
+      align-items: center;
+      gap: .2rem;
+      font-size: .72rem;
+      padding: .15rem .5rem;
+      border-radius: 20px;
+      font-weight: 600;
+    }
+    .conf-chip.high { background: #f0fdf4; color: #15803d; }
+    .conf-chip.medium { background: var(--amber-bg); color: #92400e; }
+    .conf-chip.low { background: #fef2f2; color: var(--red); }
+
+    .doc-card-body {
+      border-top: 1px solid var(--border);
+      padding: .75rem 1rem;
+    }
+    .doc-card-body.has-preview {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+      align-items: start;
+    }
+    @media (max-width: 700px) { .doc-card-body.has-preview { grid-template-columns: 1fr; } }
+
+    .doc-preview-pane {
+      display: flex;
+      flex-direction: column;
+      gap: .5rem;
+    }
+    .demo-mode-label {
+      display: inline-flex; align-items: center; gap: .3rem;
+      background: var(--amber-bg); border: 1px solid #fde68a;
+      border-radius: 4px; padding: .18rem .5rem;
+      font-size: .72rem; color: #92400e; font-weight: 600;
+      width: fit-content;
+    }
+    .show-doc-btn {
+      background: none; border: 1px solid var(--border); border-radius: 6px;
+      padding: .38rem .75rem; font-size: .8rem; cursor: pointer;
+      color: var(--blue); font-weight: 600;
+      transition: border-color .12s, background .12s;
+      width: fit-content;
+    }
+    .show-doc-btn:hover { background: #eff6ff; border-color: var(--blue); }
+    .doc-preview-frame iframe {
+      width: 100%; height: 460px;
+      border: 1px solid var(--border); border-radius: 6px; display: block;
+    }
+    .doc-preview-frame img {
+      max-width: 100%;
+      border: 1px solid var(--border); border-radius: 6px; display: block;
+    }
+
+    .fields-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .82rem;
+    }
+    .fields-table th {
+      text-align: left;
+      font-size: .72rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding: .35rem .5rem;
+    }
+    .fields-table td {
+      padding: .4rem .5rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .fields-table tr:last-child td { border-bottom: none; }
+    .field-name { color: var(--muted); font-family: monospace; font-size: .76rem; }
+    .field-value { font-weight: 500; }
+    .low-confidence { background: var(--amber-bg); }
+    .low-confidence .field-name::before { content: "⚠ "; color: var(--amber); }
+    .null-value { color: var(--border); font-style: italic; }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block;
+      width: 16px; height: 16px;
+      border: 2px solid rgba(59,130,246,.2);
+      border-top-color: var(--blue);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .loading-row {
+      padding: 2rem;
+      text-align: center;
+      color: var(--muted);
+      font-size: .875rem;
+    }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">f<span>share</span> <span style="font-weight:400;color:var(--muted);font-size:.85rem;">AI Document Extraction POC</span></div>
+  <nav>
+    <a class="nav-link" href="/">🏠 Home</a>
+    <a class="nav-link" href="/upload">📤 Upload</a>
+    <a class="nav-link active" href="/records">🗂 Records</a>
+    <a class="nav-link" href="/data-model">📐 Data Model</a>
+    <a class="nav-link" href="/activity">🔍 LLM Activity</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- Client lookup bar -->
+  <div class="lookup-bar">
+    <label for="client-id">Client ID</label>
+    <input type="text" id="client-id" placeholder="e.g. demo-client-001">
+    <button class="load-btn" id="load-btn">Load Records</button>
+    <span class="updated-at" id="updated-at"></span>
+  </div>
+
+  <!-- Unified profile -->
+  <div class="card" id="profile-card">
+    <div class="card-title">Unified Client Profile</div>
+    <div id="profile-body">
+      <div class="empty-state">
+        <div class="empty-icon">👤</div>
+        <p>Enter a client ID above and click <strong>Load Records</strong>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Document history -->
+  <div class="card" id="history-card" style="display:none">
+    <div class="card-title">Document History</div>
+    <div class="doc-history" id="history-body"></div>
+  </div>
+
+</main>
+
+<script>
+  const clientIdEl = document.getElementById('client-id');
+  const loadBtn    = document.getElementById('load-btn');
+  const profileBody  = document.getElementById('profile-body');
+  const historyCard  = document.getElementById('history-card');
+  const historyBody  = document.getElementById('history-body');
+  const updatedAtEl  = document.getElementById('updated-at');
+
+  // ---- Shared helpers (mirrors index.html) ----
+
+  function docTypeLabel(t) {
+    return {
+      form_1040:            'Form 1040',
+      w2:                   'W-2',
+      brokerage_statement:  'Brokerage Stmt',
+      retirement_statement: '401k/IRA Stmt',
+      pay_stub:             'Pay Stub',
+      form_1099:            'Form 1099',
+    }[t] || t;
+  }
+
+  const CURRENCY_RE = /pay|wages|income|tax|amount|value|balance|gross|net|agi|refund|contribution|match|penalty|dividend/i;
+
+  function fmtVal(key, v) {
+    if (v === null || v === undefined) return null;
+    if (typeof v === 'number' && CURRENCY_RE.test(key)) {
+      return { text: '$' + v.toLocaleString('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}), currency: true };
+    }
+    return { text: String(v), currency: false };
+  }
+
+  function confChip(score) {
+    const pct = Math.round((score || 0) * 100);
+    const cls = pct >= 90 ? 'high' : pct >= 70 ? 'medium' : 'low';
+    const icon = pct >= 90 ? '✓' : pct >= 70 ? '⚠' : '✗';
+    return `<span class="conf-chip ${cls}">${icon} ${pct}% extracted</span>`;
+  }
+
+  // ---- URL param pre-fill ----
+  const qp = new URLSearchParams(window.location.search);
+  const initClient = qp.get('client_id') || 'demo-client-001';
+  clientIdEl.value = initClient;
+
+  // Auto-load if client_id is in URL
+  if (qp.has('client_id')) loadRecords(initClient);
+
+  loadBtn.addEventListener('click', () => loadRecords(clientIdEl.value.trim()));
+  clientIdEl.addEventListener('keydown', e => { if (e.key === 'Enter') loadBtn.click(); });
+
+  // ---- Main loader ----
+  async function loadRecords(cid) {
+    if (!cid) return;
+
+    // Update URL without reloading
+    const url = new URL(window.location.href);
+    url.searchParams.set('client_id', cid);
+    history.replaceState(null, '', url.toString());
+
+    profileBody.innerHTML = '<div class="loading-row"><span class="spinner"></span> Loading…</div>';
+    updatedAtEl.textContent = '';
+    historyCard.style.display = 'none';
+
+    const [profileRes, docsRes] = await Promise.all([
+      fetch(`/record/${encodeURIComponent(cid)}`).catch(() => null),
+      fetch(`/record/${encodeURIComponent(cid)}/docs`).catch(() => null),
+    ]);
+
+    // ---- Unified Profile ----
+    if (!profileRes || profileRes.status === 404) {
+      profileBody.innerHTML = `
+        <div class="empty-state">
+          <div class="empty-icon">📭</div>
+          <p>No records found for <strong>${esc(cid)}</strong>.</p>
+          <p style="margin-top:.4rem;font-size:.8rem;">Upload some documents on the <a href="/">Upload page</a> first.</p>
+        </div>`;
+    } else if (!profileRes.ok) {
+      profileBody.innerHTML = `<div class="error-msg">❌ Failed to load profile (${profileRes.status}).</div>`;
+    } else {
+      const rec = await profileRes.json();
+      updatedAtEl.textContent = rec.updated_at ? 'Last updated ' + fmtDate(rec.updated_at) : '';
+      renderProfile(rec);
+    }
+
+    // ---- Document History ----
+    if (docsRes && docsRes.ok) {
+      const docs = await docsRes.json();
+      if (docs.length > 0) {
+        historyCard.style.display = '';
+        renderHistory(docs, cid);
+      }
+    }
+  }
+
+  // ---- Render Unified Profile ----
+  function renderProfile(rec) {
+    const sections = [
+      { key: 'income', icon: '💰', label: 'Income' },
+      { key: 'tax',    icon: '🧾', label: 'Tax' },
+      { key: 'assets', icon: '📈', label: 'Assets' },
+    ];
+
+    profileBody.innerHTML = `<div class="profile-grid">${
+      sections.map(s => renderProfileSection(s, rec[s.key] || {})).join('')
+    }</div>`;
+  }
+
+  function renderProfileSection({ icon, label }, data) {
+    const isEmpty = Object.keys(data).length === 0;
+    const inner = isEmpty
+      ? '<p>No documents in this category yet.</p>'
+      : Object.entries(data).map(([docType, fields]) => renderDocGroup(docType, fields)).join('');
+
+    return `
+      <div class="profile-section${isEmpty ? ' empty' : ''}">
+        <div class="profile-section-title">${icon} ${label}</div>
+        ${inner}
+      </div>`;
+  }
+
+  function renderDocGroup(docType, fields) {
+    const rows = [];
+    flatFields(fields, '', rows, new Set(fields.low_confidence_fields || []));
+    return `
+      <div class="doc-group">
+        <div class="doc-group-label">${docTypeLabel(docType)}</div>
+        ${rows.map(({ key, val, isLow }) => {
+          const v = fmtVal(key, val);
+          if (!v) return '';   // skip nulls in the profile view
+          return `<div class="profile-row${isLow ? ' low-confidence' : ''}">
+            <span class="pkey">${key}</span>
+            <span class="pval${v.currency ? ' currency' : ''}">${esc(v.text)}</span>
+          </div>`;
+        }).join('')}
+      </div>`;
+  }
+
+  // ---- Render Document History ----
+  function renderHistory(docs, cid) {
+    historyBody.innerHTML = docs.map((doc, i) => {
+      const { doc_type, data, uploaded_at, filename, has_file, media_type } = doc;
+      const lowConf = new Set(data.low_confidence_fields || []);
+      const exConf  = data.extraction_confidence ?? 1;
+
+      const rows = [];
+      flatFields(data, '', rows, lowConf);
+      const tableRows = rows.map(({ key, val, isLow }) => {
+        const v = fmtVal(key, val);
+        const display = v
+          ? `<span class="field-value${v.currency ? ' currency' : ''}">${esc(v.text)}</span>`
+          : '<span class="null-value">not found</span>';
+        return `<tr class="${isLow ? 'low-confidence' : ''}">
+          <td class="field-name">${esc(key)}</td>
+          <td>${display}</td>
+        </tr>`;
+      }).join('');
+
+      const previewPane = has_file ? `
+        <div class="doc-preview-pane">
+          <span class="demo-mode-label">⚠ Demo mode: original file retained</span>
+          <button class="show-doc-btn"
+            data-cid="${esc(cid)}" data-doctype="${esc(doc_type)}"
+            data-mediatype="${esc(media_type || '')}">📄 Show document</button>
+          <div class="doc-preview-frame" id="preview-${esc(doc_type)}"></div>
+        </div>` : '';
+
+      return `
+        <details class="doc-card"${i === 0 ? ' open' : ''}>
+          <summary class="doc-card-header">
+            <span class="doc-badge">${docTypeLabel(doc_type)}</span>
+            ${confChip(exConf)}
+            ${filename ? `<span class="doc-filename">📎 ${esc(filename)}</span>` : ''}
+            <span class="doc-timestamp">${fmtDate(uploaded_at)}</span>
+            <span class="chevron">▶</span>
+          </summary>
+          <div class="doc-card-body${has_file ? ' has-preview' : ''}">
+            ${previewPane}
+            <div class="doc-fields-pane">
+              <table class="fields-table">
+                <thead><tr><th>Field</th><th>Extracted Value</th></tr></thead>
+                <tbody>${tableRows}</tbody>
+              </table>
+            </div>
+          </div>
+        </details>`;
+    }).join('');
+
+    // Attach lazy-load handlers for "Show document" buttons
+    historyBody.querySelectorAll('.show-doc-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const { cid: btnCid, doctype, mediatype } = btn.dataset;
+        const frame = document.getElementById(`preview-${doctype}`);
+        const src = `/record/${encodeURIComponent(btnCid)}/file/${encodeURIComponent(doctype)}`;
+        if (mediatype && mediatype.startsWith('image/')) {
+          frame.innerHTML = `<img src="${src}" alt="uploaded document">`;
+        } else {
+          frame.innerHTML = `<iframe src="${src}" title="uploaded document"></iframe>`;
+        }
+        btn.style.display = 'none';
+      });
+    });
+  }
+
+  // ---- Flatten nested fields into [{key, val, isLow}] ----
+  const SKIP = new Set(['extraction_confidence', 'low_confidence_fields']);
+
+  function flatFields(obj, prefix, out, lowConf) {
+    for (const [k, v] of Object.entries(obj)) {
+      if (SKIP.has(k)) continue;
+      const fullKey = prefix ? `${prefix}.${k}` : k;
+      const isLow = lowConf.has(fullKey) || lowConf.has(k);
+
+      if (Array.isArray(v) && v.length > 0 && typeof v[0] === 'object') {
+        v.forEach((item, i) => flatFields(item, `${fullKey}[${i}]`, out, lowConf));
+      } else if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+        flatFields(v, fullKey, out, lowConf);
+      } else {
+        out.push({ key: fullKey, val: v, isLow });
+      }
+    }
+  }
+
+  // ---- Utilities ----
+  function esc(s) {
+    return String(s)
+      .replace(/&/g,'&amp;')
+      .replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;');
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '';
+    // SQLite stores "YYYY-MM-DD HH:MM:SS" without timezone; treat as local
+    const d = new Date(iso.replace(' ', 'T'));
+    return isNaN(d) ? iso : d.toLocaleString('en-US', {
+      month: 'short', day: 'numeric', year: 'numeric',
+      hour: 'numeric', minute: '2-digit',
+    });
+  }
+</script>
+</body>
+</html>

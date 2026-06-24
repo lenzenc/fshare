@@ -1,0 +1,672 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>fshare — AI Document Extraction</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #f4f6f9;
+      --surface:  #ffffff;
+      --border:   #e2e8f0;
+      --blue:     #3b82f6;
+      --blue-dk:  #1d4ed8;
+      --green:    #10b981;
+      --amber:    #f59e0b;
+      --amber-bg: #fffbeb;
+      --red:      #ef4444;
+      --text:     #1e293b;
+      --muted:    #64748b;
+      --radius:   10px;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ---- Header ---- */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .logo { font-weight: 700; font-size: 1.1rem; letter-spacing: -0.5px; }
+    .logo span { color: var(--blue); }
+    .client-row { display: flex; align-items: center; gap: .6rem; font-size: .875rem; color: var(--muted); }
+    .client-row input {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: .3rem .6rem;
+      font-size: .875rem;
+      width: 200px;
+      outline: none;
+    }
+    .client-row input:focus { border-color: var(--blue); }
+
+    /* ---- Layout ---- */
+    main {
+      max-width: 960px;
+      margin: 2rem auto;
+      padding: 0 1.5rem;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5rem;
+    }
+    @media (max-width: 680px) { main { grid-template-columns: 1fr; } }
+
+    /* ---- Card ---- */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+    }
+    .card h2 {
+      font-size: .8rem;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+      color: var(--muted);
+      margin-bottom: 1rem;
+    }
+
+    /* ---- Drop Zone ---- */
+    #drop-zone {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 2.5rem 1rem;
+      text-align: center;
+      cursor: pointer;
+      transition: border-color .15s, background .15s;
+      position: relative;
+    }
+    #drop-zone.drag-over {
+      border-color: var(--blue);
+      background: #eff6ff;
+    }
+    #drop-zone input[type=file] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+    }
+    #drop-zone .icon { font-size: 2.5rem; margin-bottom: .5rem; }
+    #drop-zone p { color: var(--muted); font-size: .9rem; margin-top: .3rem; }
+    #drop-zone strong { color: var(--blue); }
+
+    #upload-btn {
+      margin-top: 1.25rem;
+      width: 100%;
+      background: var(--blue);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: .7rem 1rem;
+      font-size: .95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background .15s;
+    }
+    #upload-btn:hover:not(:disabled) { background: var(--blue-dk); }
+    #upload-btn:disabled { opacity: .5; cursor: default; }
+
+    /* ---- File queue ---- */
+    #file-queue { margin-top: .75rem; display: flex; flex-direction: column; gap: .3rem; }
+    .queue-item {
+      display: flex; align-items: center; gap: .5rem;
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 6px; padding: .35rem .6rem;
+      font-size: .8rem;
+    }
+    .q-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+    .q-size { color: var(--muted); font-size: .72rem; white-space: nowrap; }
+    .q-status { font-size: .72rem; font-weight: 600; white-space: nowrap; display: flex; align-items: center; gap: .2rem; }
+    .q-pending    { color: var(--muted); }
+    .q-processing { color: var(--blue); }
+    .q-done       { color: var(--green); }
+    .q-error      { color: var(--red); max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+    .q-remove {
+      background: none; border: none; cursor: pointer;
+      color: var(--muted); font-size: 1rem; line-height: 1;
+      padding: 0 .1rem; flex-shrink: 0;
+      transition: color .1s;
+    }
+    .q-remove:hover { color: var(--red); }
+    .q-remove-ph { width: 1rem; flex-shrink: 0; }
+
+    /* Spinner variant for queue rows (dark background not needed) */
+    .spinner-sm {
+      display: inline-block; width: 10px; height: 10px;
+      border: 1.5px solid rgba(59,130,246,.3); border-top-color: var(--blue);
+      border-radius: 50%; animation: spin .7s linear infinite;
+      vertical-align: middle;
+    }
+
+    /* Batch result summary */
+    .batch-msg {
+      border-radius: 6px; padding: .45rem .75rem;
+      font-size: .82rem; font-weight: 600; margin-top: .5rem;
+    }
+    .batch-ok      { background: #f0fdf4; color: #15803d; border: 1px solid #bbf7d0; }
+    .batch-partial { background: var(--amber-bg); color: #92400e; border: 1px solid #fde68a; }
+
+    /* ---- Spinner ---- */
+    .spinner {
+      display: inline-block;
+      width: 18px; height: 18px;
+      border: 2px solid rgba(255,255,255,.4);
+      border-top-color: #fff;
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+      vertical-align: middle;
+      margin-right: .4rem;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    /* ---- Result ---- */
+    #result-card { display: none; }
+    .doc-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: .4rem;
+      background: #eff6ff;
+      color: var(--blue-dk);
+      border: 1px solid #bfdbfe;
+      border-radius: 20px;
+      padding: .3rem .85rem;
+      font-size: .85rem;
+      font-weight: 600;
+      margin-bottom: .75rem;
+    }
+    .confidence { font-weight: 400; color: var(--muted); font-size: .8rem; margin-left: .25rem; }
+
+    .compliance-banner {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      background: #f0fdf4;
+      border: 1px solid #bbf7d0;
+      border-radius: 6px;
+      padding: .5rem .75rem;
+      font-size: .8rem;
+      color: #15803d;
+      margin-bottom: 1rem;
+    }
+
+    .fields-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: .85rem;
+    }
+    .fields-table th {
+      text-align: left;
+      font-size: .75rem;
+      text-transform: uppercase;
+      letter-spacing: .06em;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
+      padding: .4rem .5rem;
+    }
+    .fields-table td {
+      padding: .45rem .5rem;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    .fields-table tr:last-child td { border-bottom: none; }
+    .field-name { color: var(--muted); font-family: monospace; font-size: .8rem; }
+    .field-value { font-weight: 500; }
+    .low-confidence {
+      background: var(--amber-bg);
+    }
+    .low-confidence .field-name::before { content: "⚠ "; color: var(--amber); }
+    .null-value { color: var(--border); font-style: italic; }
+
+    /* ---- Unified Record ---- */
+    #unified-card { display: none; grid-column: 1 / -1; }
+    .section-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-top: .5rem;
+    }
+    @media (max-width: 680px) { .section-grid { grid-template-columns: 1fr; } }
+    .section-box {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem;
+    }
+    .section-box h3 {
+      font-size: .75rem;
+      text-transform: uppercase;
+      letter-spacing: .07em;
+      color: var(--muted);
+      margin-bottom: .6rem;
+    }
+    .section-box pre {
+      font-size: .72rem;
+      white-space: pre-wrap;
+      word-break: break-word;
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .refresh-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: .25rem .6rem;
+      font-size: .75rem;
+      cursor: pointer;
+      color: var(--muted);
+      float: right;
+    }
+    .refresh-btn:hover { border-color: var(--blue); color: var(--blue); }
+
+    .error-msg {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      border-radius: 6px;
+      padding: .6rem .8rem;
+      color: var(--red);
+      font-size: .85rem;
+      margin-top: .75rem;
+    }
+
+    .upload-history { margin-top: 1.25rem; }
+    .upload-history h3 { font-size: .75rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: .5rem; }
+    .history-item {
+      display: flex;
+      align-items: center;
+      gap: .5rem;
+      font-size: .8rem;
+      padding: .3rem 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .history-item:last-child { border-bottom: none; }
+    .history-badge {
+      background: #eff6ff;
+      color: var(--blue-dk);
+      border-radius: 4px;
+      padding: .1rem .4rem;
+      font-size: .7rem;
+      font-weight: 600;
+    }
+    .history-time { color: var(--muted); margin-left: auto; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">f<span>share</span> <span style="font-weight:400;color:var(--muted);font-size:.85rem;">AI Document Extraction POC</span></div>
+  <div style="display:flex;align-items:center;gap:1.25rem;">
+    <nav style="display:flex;gap:.2rem;">
+      <a href="/" style="display:inline-flex;align-items:center;gap:.3rem;padding:.35rem .75rem;border-radius:6px;font-size:.875rem;text-decoration:none;color:var(--muted);">🏠 Home</a>
+      <a href="/upload" style="display:inline-flex;align-items:center;gap:.3rem;padding:.35rem .75rem;border-radius:6px;font-size:.875rem;text-decoration:none;background:#eff6ff;color:var(--blue-dk);font-weight:600;">📤 Upload</a>
+      <a href="/records" style="display:inline-flex;align-items:center;gap:.3rem;padding:.35rem .75rem;border-radius:6px;font-size:.875rem;text-decoration:none;color:var(--muted);">🗂 Records</a>
+      <a href="/data-model" style="display:inline-flex;align-items:center;gap:.3rem;padding:.35rem .75rem;border-radius:6px;font-size:.875rem;text-decoration:none;color:var(--muted);">📐 Data Model</a>
+      <a href="/activity" style="display:inline-flex;align-items:center;gap:.3rem;padding:.35rem .75rem;border-radius:6px;font-size:.875rem;text-decoration:none;color:var(--muted);">🔍 LLM Activity</a>
+    </nav>
+    <div class="client-row">
+      <label for="client-id">Client ID</label>
+      <input type="text" id="client-id" value="demo-client-001" placeholder="client ID">
+    </div>
+  </div>
+</header>
+
+<main>
+
+  <!-- Upload panel -->
+  <div class="card">
+    <h2>Upload Documents</h2>
+
+    <div id="drop-zone">
+      <input type="file" id="file-input" accept=".pdf,image/jpeg,image/png,image/webp" multiple>
+      <div class="icon">📄</div>
+      <p><strong>Drop documents here</strong> or click to browse</p>
+      <p>PDF, JPEG, PNG, WebP — one or more</p>
+    </div>
+
+    <div id="file-queue"></div>
+
+    <button id="upload-btn" disabled>Upload &amp; Extract</button>
+
+    <div id="error-container"></div>
+
+    <div class="upload-history" id="history-section" style="display:none">
+      <h3>Uploaded this session</h3>
+      <div id="history-list"></div>
+    </div>
+  </div>
+
+  <!-- Result panel -->
+  <div class="card" id="result-card">
+    <h2>Extraction Result</h2>
+
+    <div id="doc-badge-container"></div>
+
+    <div class="compliance-banner" id="compliance-banner">
+      <span>✅</span>
+      <span>Raw file discarded after parsing — only structured data was stored.</span>
+    </div>
+
+    <table class="fields-table">
+      <thead>
+        <tr>
+          <th>Field</th>
+          <th>Extracted Value</th>
+        </tr>
+      </thead>
+      <tbody id="fields-body"></tbody>
+    </table>
+  </div>
+
+  <!-- Unified record (full-width below) -->
+  <div class="card" id="unified-card">
+    <h2>
+      Unified Client Profile
+      <button class="refresh-btn" id="refresh-btn">Refresh</button>
+    </h2>
+    <div class="section-grid">
+      <div class="section-box">
+        <h3>💰 Income</h3>
+        <pre id="income-data">—</pre>
+      </div>
+      <div class="section-box">
+        <h3>🧾 Tax</h3>
+        <pre id="tax-data">—</pre>
+      </div>
+      <div class="section-box">
+        <h3>📈 Assets</h3>
+        <pre id="assets-data">—</pre>
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  const dropZone    = document.getElementById('drop-zone');
+  const fileInput   = document.getElementById('file-input');
+  const queueEl     = document.getElementById('file-queue');
+  const uploadBtn   = document.getElementById('upload-btn');
+  const errorBox    = document.getElementById('error-container');
+  const resultCard  = document.getElementById('result-card');
+  const unifiedCard = document.getElementById('unified-card');
+  const fieldsTbody = document.getElementById('fields-body');
+  const badgeCont   = document.getElementById('doc-badge-container');
+  const histSection = document.getElementById('history-section');
+  const histList    = document.getElementById('history-list');
+  const refreshBtn  = document.getElementById('refresh-btn');
+  const clientIdEl  = document.getElementById('client-id');
+
+  // Each entry: { file, status: 'pending'|'processing'|'done'|'error', error: string|null }
+  let selectedFiles = [];
+  const uploadedTypes = [];
+
+  // ---- Drag/drop ----
+  dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+  dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+  dropZone.addEventListener('drop', e => {
+    e.preventDefault();
+    dropZone.classList.remove('drag-over');
+    if (e.dataTransfer.files.length) addFiles(e.dataTransfer.files);
+  });
+  fileInput.addEventListener('change', () => {
+    if (fileInput.files.length) addFiles(fileInput.files);
+    fileInput.value = '';  // reset so re-selecting same files triggers change again
+  });
+
+  // ---- File queue management ----
+  function addFiles(fileList) {
+    const existing = new Set(selectedFiles.map(e => e.file.name + '|' + e.file.size));
+    Array.from(fileList).forEach(f => {
+      const key = f.name + '|' + f.size;
+      if (!existing.has(key)) {
+        selectedFiles.push({ file: f, status: 'pending', error: null });
+        existing.add(key);
+      }
+    });
+    renderQueue();
+    syncBtn();
+    errorBox.innerHTML = '';
+  }
+
+  function removeFile(idx) {
+    selectedFiles.splice(idx, 1);
+    renderQueue();
+    syncBtn();
+  }
+
+  function syncBtn() {
+    const pending = selectedFiles.filter(e => e.status === 'pending').length;
+    uploadBtn.disabled = pending === 0;
+    uploadBtn.innerHTML = pending > 1
+      ? `Upload &amp; Extract (${pending})`
+      : 'Upload &amp; Extract';
+  }
+
+  function renderQueue() {
+    if (selectedFiles.length === 0) { queueEl.innerHTML = ''; return; }
+    queueEl.innerHTML = selectedFiles.map((entry, i) => {
+      const { file, status, error } = entry;
+      const kb = (file.size / 1024).toFixed(1);
+      const statusHtml = {
+        pending:    `<span class="q-status q-pending">○ Pending</span>`,
+        processing: `<span class="q-status q-processing"><span class="spinner-sm"></span> Processing…</span>`,
+        done:       `<span class="q-status q-done">✓ Done</span>`,
+        error:      `<span class="q-status q-error" title="${esc(error || '')}">✗ ${esc(error || 'Error')}</span>`,
+      }[status] || '';
+      const canRemove = status !== 'processing';
+      return `<div class="queue-item">
+        <span class="q-name">${esc(file.name)}</span>
+        <span class="q-size">${kb} KB</span>
+        ${statusHtml}
+        ${canRemove
+          ? `<button class="q-remove" data-idx="${i}" title="Remove">×</button>`
+          : `<span class="q-remove-ph"></span>`}
+      </div>`;
+    }).join('');
+    queueEl.querySelectorAll('.q-remove').forEach(btn =>
+      btn.addEventListener('click', () => removeFile(parseInt(btn.dataset.idx)))
+    );
+  }
+
+  // ---- Batch upload ----
+  uploadBtn.addEventListener('click', async () => {
+    const pending = selectedFiles.filter(e => e.status === 'pending');
+    if (pending.length === 0) return;
+
+    const cid  = clientIdEl.value.trim() || 'demo-client-001';
+    const total = pending.length;
+    let done = 0, failed = 0, lastCid = cid;
+
+    errorBox.innerHTML = '';
+    fileInput.disabled = true;
+    uploadBtn.disabled = true;
+
+    for (let i = 0; i < selectedFiles.length; i++) {
+      const entry = selectedFiles[i];
+      if (entry.status !== 'pending') continue;
+
+      entry.status = 'processing';
+      uploadBtn.innerHTML = `<span class="spinner"></span>Processing ${done + failed + 1}/${total}…`;
+      renderQueue();
+
+      const fd = new FormData();
+      fd.append('file', entry.file);
+      fd.append('client_id', cid);
+
+      try {
+        const res  = await fetch('/upload', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || 'Upload failed');
+        entry.status = 'done';
+        done++;
+        lastCid = data.client_id;
+        showResult(data);
+        addHistory(data);
+      } catch (err) {
+        entry.status = 'error';
+        entry.error  = err.message;
+        failed++;
+      }
+
+      renderQueue();
+    }
+
+    await loadUnified();
+    showRecordsLink(lastCid);
+
+    // Remove successes; leave failures in the queue for retry
+    selectedFiles = selectedFiles.filter(e => e.status !== 'done');
+    renderQueue();
+    fileInput.disabled = false;
+    syncBtn();
+
+    // Batch summary
+    if (done > 0 || failed > 0) {
+      const parts = [];
+      if (done)   parts.push(`✓ ${done} processed`);
+      if (failed) parts.push(`✗ ${failed} failed`);
+      const cls = failed > 0 ? 'batch-msg batch-partial' : 'batch-msg batch-ok';
+      errorBox.innerHTML = `<div class="${cls}">${parts.join(' · ')}</div>`;
+    }
+  });
+
+  // ---- Render extraction result (updates live as each file in the batch completes) ----
+  function showResult(data) {
+    resultCard.style.display = 'block';
+
+    const banner = document.getElementById('compliance-banner');
+    if (data.retained) {
+      banner.style.background = '#fffbeb';
+      banner.style.borderColor = '#fde68a';
+      banner.style.color = '#92400e';
+      banner.innerHTML = '<span>⚠</span><span>Demo mode: original file retained so it can be viewed in Records. Production discards it.</span>';
+    } else {
+      banner.style.cssText = '';
+      banner.innerHTML = '<span>✅</span><span>Raw file discarded after parsing — only structured data was stored.</span>';
+    }
+
+    const pct   = Math.round((data.classification_confidence || 0) * 100);
+    const exPct = Math.round((data.extraction_confidence     || 0) * 100);
+    badgeCont.innerHTML = `
+      <div class="doc-badge">
+        ${docTypeLabel(data.doc_type)}
+        <span class="confidence">Classified ${pct}% · Extracted ${exPct}%</span>
+      </div>`;
+
+    const lowConf = new Set(data.low_confidence_fields || []);
+    const skip    = new Set(['extraction_confidence', 'low_confidence_fields']);
+    fieldsTbody.innerHTML = '';
+
+    function renderObj(obj, prefix) {
+      for (const [k, v] of Object.entries(obj)) {
+        if (skip.has(k)) continue;
+        const fullKey = prefix ? `${prefix}.${k}` : k;
+        const isLow   = lowConf.has(fullKey) || lowConf.has(k);
+        if (Array.isArray(v) && v.length > 0 && typeof v[0] === 'object') {
+          v.forEach((item, idx) => renderObj(item, `${fullKey}[${idx}]`));
+        } else if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+          renderObj(v, fullKey);
+        } else {
+          const tr = document.createElement('tr');
+          if (isLow) tr.classList.add('low-confidence');
+          const displayVal = v === null || v === undefined
+            ? '<span class="null-value">not found</span>'
+            : (typeof v === 'number' && fullKey.match(/pay|wages|income|tax|amount|value|balance|gross|net|agi|refund/)
+                ? '$' + v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+                : String(v));
+          tr.innerHTML = `<td class="field-name">${fullKey}</td><td class="field-value">${displayVal}</td>`;
+          fieldsTbody.appendChild(tr);
+        }
+      }
+    }
+    renderObj(data.extracted || {}, '');
+  }
+
+  // ---- Load unified record ----
+  async function loadUnified() {
+    const cid = clientIdEl.value.trim() || 'demo-client-001';
+    try {
+      const res = await fetch(`/record/${encodeURIComponent(cid)}`);
+      if (!res.ok) return;
+      const rec = await res.json();
+      unifiedCard.style.display = 'block';
+      const fmt = obj => Object.keys(obj).length === 0
+        ? '—'
+        : JSON.stringify(summarise(obj), null, 2);
+      document.getElementById('income-data').textContent  = fmt(rec.income  || {});
+      document.getElementById('tax-data').textContent     = fmt(rec.tax     || {});
+      document.getElementById('assets-data').textContent  = fmt(rec.assets  || {});
+    } catch (_) {}
+  }
+
+  function summarise(section) {
+    const out = {};
+    for (const [docType, fields] of Object.entries(section)) {
+      out[docType] = {};
+      for (const [k, v] of Object.entries(fields)) {
+        if (k === 'low_confidence_fields' || k === 'extraction_confidence') continue;
+        if (v !== null && v !== undefined) out[docType][k] = v;
+      }
+    }
+    return out;
+  }
+
+  refreshBtn.addEventListener('click', loadUnified);
+
+  // ---- Session history pills ----
+  function addHistory(data) {
+    uploadedTypes.unshift({ type: data.doc_type, file: data.filename, at: new Date().toLocaleTimeString() });
+    histSection.style.display = '';
+    histList.innerHTML = uploadedTypes.slice(0, 8).map(h =>
+      `<div class="history-item">
+        <span class="history-badge">${docTypeLabel(h.type)}</span>
+        <span>${h.file || ''}</span>
+        <span class="history-time">${h.at}</span>
+      </div>`
+    ).join('');
+  }
+
+  function showRecordsLink(cid) {
+    if (document.getElementById('records-link')) {
+      document.getElementById('records-link').href = `/records?client_id=${encodeURIComponent(cid)}`;
+      return;
+    }
+    const link = document.createElement('a');
+    link.id   = 'records-link';
+    link.href = `/records?client_id=${encodeURIComponent(cid)}`;
+    link.style.cssText = 'display:block;margin-top:1rem;font-size:.82rem;color:var(--blue);text-decoration:none;text-align:right;';
+    link.textContent = '🗂 View full client record →';
+    document.getElementById('result-card').appendChild(link);
+  }
+
+  // ---- Utilities ----
+  function docTypeLabel(t) {
+    return {
+      form_1040:            'Form 1040',
+      w2:                   'W-2',
+      brokerage_statement:  'Brokerage Stmt',
+      retirement_statement: '401k/IRA Stmt',
+      pay_stub:             'Pay Stub',
+      form_1099:            'Form 1099',
+    }[t] || t;
+  }
+
+  function esc(s) {
+    return String(s || '')
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+</script>
+</body>
+</html>

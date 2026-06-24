@@ -1,0 +1,20 @@
+# Python-generated files
+__pycache__/
+*.py[oc]
+build/
+dist/
+wheels/
+*.egg-info
+
+# Virtual environments
+.venv
+
+# App runtime artifacts
+.env
+fshare.db
+
+# Generated sample PDFs (synthetic; regenerate with: uv run scripts/gen_samples.py)
+samples/
+
+# Generated demo videos (regenerate with: uv run scripts/record_demo.py)
+demo/

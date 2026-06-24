@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>fshare — LLM Activity</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:       #f4f6f9;
+      --surface:  #ffffff;
+      --border:   #e2e8f0;
+      --blue:     #3b82f6;
+      --blue-dk:  #1d4ed8;
+      --green:    #10b981;
+      --purple:   #7c3aed;
+      --purple-bg:#f5f3ff;
+      --amber:    #f59e0b;
+      --amber-bg: #fffbeb;
+      --text:     #1e293b;
+      --muted:    #64748b;
+      --radius:   10px;
+      --code-bg:  #0f172a;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+
+    /* ---- Header ---- */
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 0 2rem;
+      height: 56px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky; top: 0; z-index: 10;
+    }
+    .logo { font-weight: 700; font-size: 1.1rem; letter-spacing: -0.5px; }
+    .logo span { color: var(--blue); }
+    nav { display: flex; align-items: center; gap: .25rem; }
+    .nav-link {
+      display: inline-flex; align-items: center; gap: .3rem;
+      padding: .35rem .75rem; border-radius: 6px; font-size: .875rem;
+      text-decoration: none; color: var(--muted);
+      transition: background .12s, color .12s;
+    }
+    .nav-link:hover { background: var(--bg); color: var(--text); }
+    .nav-link.active { background: #eff6ff; color: var(--blue-dk); font-weight: 600; }
+
+    /* ---- Page layout ---- */
+    main {
+      max-width: 1040px;
+      margin: 2rem auto;
+      padding: 0 1.5rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+    }
+
+    /* ---- Lookup bar ---- */
+    .lookup-bar {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1rem 1.5rem;
+      display: flex; align-items: center; gap: .75rem; flex-wrap: wrap;
+    }
+    .lookup-bar label { font-size: .875rem; color: var(--muted); white-space: nowrap; }
+    .lookup-bar input {
+      flex: 1; min-width: 180px; max-width: 280px;
+      border: 1px solid var(--border); border-radius: 6px;
+      padding: .4rem .7rem; font-size: .9rem; outline: none;
+    }
+    .lookup-bar input:focus { border-color: var(--blue); }
+    .load-btn {
+      background: var(--blue); color: #fff; border: none; border-radius: 6px;
+      padding: .4rem 1.1rem; font-size: .875rem; font-weight: 600;
+      cursor: pointer; transition: background .12s;
+    }
+    .load-btn:hover { background: var(--blue-dk); }
+    .count-label { margin-left: auto; font-size: .78rem; color: var(--muted); }
+
+    /* ---- Card ---- */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 1.5rem;
+    }
+
+    /* ---- Empty / error ---- */
+    .empty-state {
+      text-align: center; padding: 3rem 1rem; color: var(--muted);
+    }
+    .empty-state .empty-icon { font-size: 2.5rem; margin-bottom: .5rem; }
+    .empty-state p { font-size: .9rem; }
+
+    /* ---- Activity timeline ---- */
+    .timeline { display: flex; flex-direction: column; gap: 1rem; }
+
+    details.activity-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+    details.activity-card[open] { border-color: #bfdbfe; }
+
+    summary.activity-header {
+      display: flex; align-items: center; gap: .6rem; flex-wrap: wrap;
+      padding: .85rem 1.1rem;
+      cursor: pointer; list-style: none; user-select: none;
+      transition: background .1s;
+    }
+    summary.activity-header:hover { background: var(--bg); }
+    summary.activity-header::-webkit-details-marker { display: none; }
+
+    .step-badge {
+      display: inline-flex; align-items: center;
+      border-radius: 20px; padding: .2rem .75rem;
+      font-size: .78rem; font-weight: 700; white-space: nowrap;
+    }
+    .step-badge.classify { background: var(--purple-bg); color: var(--purple); }
+    .step-badge.extract  { background: #eff6ff; color: var(--blue-dk); }
+
+    .doc-type-pill {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 4px; padding: .1rem .4rem;
+      font-size: .72rem; font-weight: 600; color: var(--muted);
+    }
+    .model-pill {
+      background: #f0fdf4; border: 1px solid #bbf7d0;
+      border-radius: 4px; padding: .1rem .5rem;
+      font-size: .72rem; font-family: monospace; color: #166534;
+    }
+    .meta-row {
+      display: flex; align-items: center; gap: .5rem;
+      flex-wrap: wrap; margin-left: auto;
+    }
+    .meta-item { font-size: .75rem; color: var(--muted); }
+    .meta-item strong { color: var(--text); }
+
+    .chevron {
+      color: var(--muted); font-size: .75rem;
+      transition: transform .15s; flex-shrink: 0;
+    }
+    details[open] .chevron { transform: rotate(90deg); }
+
+    /* ---- Activity body ---- */
+    .activity-body {
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 0;
+    }
+
+    .section-block {
+      border-bottom: 1px solid var(--border);
+    }
+    .section-block:last-child { border-bottom: none; }
+
+    .section-block-header {
+      display: flex; align-items: center; gap: .5rem;
+      padding: .6rem 1.1rem;
+      font-size: .75rem; font-weight: 700; text-transform: uppercase;
+      letter-spacing: .07em; color: var(--muted);
+      background: #fafbfc;
+      border-bottom: 1px solid var(--border);
+      cursor: default;
+    }
+
+    /* Code blocks */
+    pre.code-block {
+      background: var(--code-bg);
+      color: #e2e8f0;
+      font-family: "SF Mono", "Fira Code", "Cascadia Code", monospace;
+      font-size: .76rem;
+      line-height: 1.6;
+      padding: 1rem 1.1rem;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      margin: 0;
+    }
+    pre.code-block.prompt { color: #cbd5e1; }
+    pre.code-block.output { color: #86efac; }
+    pre.code-block .dim { color: #64748b; }
+    pre.code-block .doc-note { color: #fbbf24; font-style: italic; }
+
+    /* Collapsible schema */
+    details.schema-details {
+      border-top: 1px solid var(--border);
+    }
+    details.schema-details summary {
+      padding: .5rem 1.1rem;
+      font-size: .75rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: .07em; color: var(--muted);
+      background: #fafbfc;
+      cursor: pointer; list-style: none; user-select: none;
+      display: flex; align-items: center; gap: .4rem;
+    }
+    details.schema-details summary::-webkit-details-marker { display: none; }
+    details.schema-details summary:hover { background: var(--bg); }
+    details.schema-details .schema-chevron { font-size: .65rem; transition: transform .15s; }
+    details.schema-details[open] .schema-chevron { transform: rotate(90deg); }
+
+    /* Token bar */
+    .token-bar {
+      display: flex; gap: .6rem; align-items: center;
+      padding: .6rem 1.1rem;
+      background: #fafbfc; border-bottom: 1px solid var(--border);
+      font-size: .78rem; flex-wrap: wrap;
+    }
+    .token-item { display: flex; align-items: center; gap: .25rem; color: var(--muted); }
+    .token-item strong { color: var(--text); font-family: monospace; }
+    .token-sep { color: var(--border); }
+
+    /* Spinner */
+    .spinner {
+      display: inline-block; width: 16px; height: 16px;
+      border: 2px solid rgba(59,130,246,.2); border-top-color: var(--blue);
+      border-radius: 50%; animation: spin .7s linear infinite; vertical-align: middle;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-row { text-align: center; padding: 3rem; color: var(--muted); font-size: .9rem; }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="logo">f<span>share</span> <span style="font-weight:400;color:var(--muted);font-size:.85rem;">AI Document Extraction POC</span></div>
+  <nav>
+    <a class="nav-link" href="/">🏠 Home</a>
+    <a class="nav-link" href="/upload">📤 Upload</a>
+    <a class="nav-link" href="/records">🗂 Records</a>
+    <a class="nav-link" href="/data-model">📐 Data Model</a>
+    <a class="nav-link active" href="/activity">🔍 LLM Activity</a>
+  </nav>
+</header>
+
+<main>
+
+  <!-- Client lookup bar -->
+  <div class="lookup-bar">
+    <label for="client-id">Client ID</label>
+    <input type="text" id="client-id" placeholder="e.g. demo-client-001">
+    <button class="load-btn" id="load-btn">Load Activity</button>
+    <span class="count-label" id="count-label"></span>
+  </div>
+
+  <!-- Timeline container -->
+  <div id="timeline-container">
+    <div class="empty-state">
+      <div class="empty-icon">🔍</div>
+      <p>Enter a client ID above and click <strong>Load Activity</strong>.</p>
+    </div>
+  </div>
+
+</main>
+
+<script>
+  const clientIdEl = document.getElementById('client-id');
+  const loadBtn    = document.getElementById('load-btn');
+  const container  = document.getElementById('timeline-container');
+  const countLabel = document.getElementById('count-label');
+
+  // ---- URL param pre-fill ----
+  const qp = new URLSearchParams(window.location.search);
+  const initClient = qp.get('client_id') || 'demo-client-001';
+  clientIdEl.value = initClient;
+  if (qp.has('client_id')) loadActivity(initClient);
+
+  loadBtn.addEventListener('click', () => loadActivity(clientIdEl.value.trim()));
+  clientIdEl.addEventListener('keydown', e => { if (e.key === 'Enter') loadBtn.click(); });
+
+  // ---- Loader ----
+  async function loadActivity(cid) {
+    if (!cid) return;
+    const url = new URL(window.location.href);
+    url.searchParams.set('client_id', cid);
+    history.replaceState(null, '', url.toString());
+
+    container.innerHTML = '<div class="loading-row"><span class="spinner"></span> Loading…</div>';
+    countLabel.textContent = '';
+
+    try {
+      const res = await fetch(`/activity/${encodeURIComponent(cid)}`);
+      const rows = await res.json();
+
+      if (!Array.isArray(rows) || rows.length === 0) {
+        container.innerHTML = `
+          <div class="empty-state">
+            <div class="empty-icon">📭</div>
+            <p>No activity found for <strong>${esc(cid)}</strong>.</p>
+            <p style="margin-top:.4rem;font-size:.8rem;">Upload a document on the <a href="/upload">Upload page</a> first.</p>
+          </div>`;
+        return;
+      }
+
+      countLabel.textContent = `${rows.length} call${rows.length !== 1 ? 's' : ''}`;
+      renderTimeline(rows);
+    } catch (err) {
+      container.innerHTML = `<div style="padding:2rem;color:#ef4444">❌ ${esc(err.message)}</div>`;
+    }
+  }
+
+  // ---- Render timeline ----
+  function renderTimeline(rows) {
+    const timeline = document.createElement('div');
+    timeline.className = 'timeline';
+
+    rows.forEach((row, i) => {
+      const card = document.createElement('details');
+      card.className = 'activity-card';
+      if (i < 4) card.open = true;  // open the first few on load
+
+      const stepClass  = row.step === 'classify' ? 'classify' : 'extract';
+      const stepLabel  = row.step === 'classify' ? '🔎 Classify' : '📋 Extract';
+      const latency    = row.latency_ms != null ? `${row.latency_ms.toFixed(0)} ms` : '—';
+      const inTok      = row.input_tokens  != null ? row.input_tokens.toLocaleString()  : '—';
+      const outTok     = row.output_tokens != null ? row.output_tokens.toLocaleString() : '—';
+      const dt         = row.doc_type ? docTypeLabel(row.doc_type) : '';
+      const filename   = row.filename || '';
+      const ts         = fmtDate(row.created_at);
+
+      card.innerHTML = `
+        <summary class="activity-header">
+          <span class="step-badge ${stepClass}">${stepLabel}</span>
+          ${dt ? `<span class="doc-type-pill">${esc(dt)}</span>` : ''}
+          ${filename ? `<span style="font-size:.78rem;color:var(--muted)">${esc(filename)}</span>` : ''}
+          <span class="model-pill">${esc(row.model)}</span>
+          <div class="meta-row">
+            <span class="meta-item">⏱ <strong>${esc(latency)}</strong></span>
+            <span class="token-sep">·</span>
+            <span class="meta-item">In <strong>${inTok}</strong> tok</span>
+            <span class="token-sep">·</span>
+            <span class="meta-item">Out <strong>${outTok}</strong> tok</span>
+            <span class="token-sep">·</span>
+            <span class="meta-item">${esc(ts)}</span>
+          </div>
+          <span class="chevron">▶</span>
+        </summary>
+        <div class="activity-body">
+          ${buildPromptSection(row)}
+          ${buildSchemaSection(row)}
+          ${buildOutputSection(row)}
+        </div>`;
+
+      timeline.appendChild(card);
+    });
+
+    container.innerHTML = '';
+    container.appendChild(timeline);
+  }
+
+  function buildPromptSection(row) {
+    const docNote = row.document_note
+      ? `<span class="doc-note">${esc(row.document_note)}</span>\n`
+      : '';
+    return `
+      <div class="section-block">
+        <div class="section-block-header">📝 Prompt sent to Claude</div>
+        <pre class="code-block prompt">${esc(row.prompt)}\n${docNote}</pre>
+      </div>`;
+  }
+
+  function buildSchemaSection(row) {
+    let schemaText = '';
+    try {
+      schemaText = JSON.stringify(row.json_schema, null, 2);
+    } catch (_) {
+      schemaText = String(row.json_schema);
+    }
+    return `
+      <details class="schema-details">
+        <summary>
+          <span class="schema-chevron">▶</span>
+          🗂 Enforced JSON schema (output_format constraint)
+        </summary>
+        <pre class="code-block">${esc(schemaText)}</pre>
+      </details>`;
+  }
+
+  function buildOutputSection(row) {
+    let outputText = row.raw_output || '(empty)';
+    try {
+      outputText = JSON.stringify(JSON.parse(row.raw_output), null, 2);
+    } catch (_) { /* keep raw */ }
+    return `
+      <div class="section-block">
+        <div class="section-block-header">✅ Claude's response (raw JSON output)</div>
+        <pre class="code-block output">${esc(outputText)}</pre>
+      </div>`;
+  }
+
+  // ---- Utilities ----
+  function docTypeLabel(t) {
+    return { form_1040:'Form 1040', w2:'W-2', brokerage_statement:'Brokerage Stmt',
+             retirement_statement:'401k/IRA Stmt', pay_stub:'Pay Stub', form_1099:'Form 1099' }[t] || t;
+  }
+
+  function esc(s) {
+    return String(s || '')
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+
+  function fmtDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso.replace(' ', 'T'));
+    return isNaN(d) ? iso : d.toLocaleString('en-US', {
+      month: 'short', day: 'numeric', year: 'numeric',
+      hour: 'numeric', minute: '2-digit',
+    });
+  }
+</script>
+</body>
+</html>
