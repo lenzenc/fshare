@@ -16,5 +16,6 @@ fshare.db
 # Generated sample PDFs (synthetic; regenerate with: uv run scripts/gen_samples.py)
 samples/
 
-# Generated demo videos (regenerate with: uv run scripts/record_demo.py)
-demo/
+# Demo build artifacts (audio clips, raw webm) — but keep the final mp4
+demo/audio/
+demo/*.webm

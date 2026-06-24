@@ -14,7 +14,7 @@ Prerequisites:
 
 Narration:
   Uses macOS `say` (built-in) for zero-config text-to-speech.
-  Override the voice:  FSHARE_TTS_VOICE="Ava (English (US))" uv run scripts/record_demo.py
+  Override the voice:  FSHARE_TTS_VOICE="Samantha" uv run scripts/record_demo.py
   Override the rate:   FSHARE_TTS_RATE=160 uv run scripts/record_demo.py
   Override audio lead: FSHARE_AUDIO_LEAD=0.8 uv run scripts/record_demo.py
   (Audio lead is the seconds between webm recording start and the first action in run_demo;
@@ -64,7 +64,7 @@ MP4_PATH  = DEMO_DIR / "fshare-demo.mp4"
 # TTS / narration config
 # ---------------------------------------------------------------------------
 
-TTS_VOICE = os.environ.get("FSHARE_TTS_VOICE", "Samantha")
+TTS_VOICE = os.environ.get("FSHARE_TTS_VOICE", "Daniel (English (UK))")
 TTS_RATE  = os.environ.get("FSHARE_TTS_RATE", "175")  # words per minute
 
 # Seconds between webm recording start and the _T0 marker set at run_demo entry.

@@ -6,11 +6,7 @@ structured data — no analyst opening PDFs and typing values by hand.
 
 ## Demo
 
-> **Watch the demo video** → [`demo/fshare-demo.mp4`](demo/fshare-demo.mp4)
->
-> *(The video is not checked in — see [Generating the demo](#generating-the-demo) below to
-> produce it locally, or download it from the [Releases](../../releases) page if one has been
-> published.)*
+**[▶ Watch the demo](https://github.com/lenzenc/fshare/blob/main/demo/fshare-demo.mp4)**
 
 ## How it works
 
@@ -105,7 +101,7 @@ Optional env vars:
 
 | Variable | Default | Description |
 |---|---|---|
-| `FSHARE_TTS_VOICE` | `Samantha` | macOS voice name (e.g. `"Daniel (English (UK))"`) |
+| `FSHARE_TTS_VOICE` | `Daniel (English (UK))` | macOS voice name (e.g. `"Samantha"`) |
 | `FSHARE_TTS_RATE` | `175` | Words per minute |
 | `FSHARE_AUDIO_LEAD` | `0.5` | Seconds of audio lead before each caption |
 
