@@ -6,7 +6,9 @@ structured data — no analyst opening PDFs and typing values by hand.
 
 ## Demo
 
-**[▶ Watch the demo](https://github.com/lenzenc/fshare/blob/main/demo/fshare-demo.mp4)**
+https://github.com/user-attachments/assets/f9582538-8aca-467c-a6ca-f0e5f5b5d56b
+
+*(If the player doesn't load, [download the demo](demo/fshare-demo.mp4).)*
 
 ## How it works
 
